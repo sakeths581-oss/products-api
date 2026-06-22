@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Products Browser</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f6fa;
+      color: #1a1d2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1d2e;
+      color: #fff;
+      padding: 1.2rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -.5px; }
+    header span { font-size: .85rem; opacity: .55; }
+
+    .toolbar {
+      display: flex;
+      gap: .75rem;
+      align-items: center;
+      padding: 1.2rem 2rem;
+      background: #fff;
+      border-bottom: 1px solid #e5e7ef;
+      flex-wrap: wrap;
+    }
+    .toolbar label { font-size: .8rem; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }
+    select, button {
+      font-size: .9rem;
+      padding: .45rem .9rem;
+      border-radius: 8px;
+      border: 1.5px solid #d1d5db;
+      background: #fff;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    select:hover, button:hover { border-color: #6366f1; }
+    select:focus, button:focus { outline: 2px solid #6366f1; outline-offset: 1px; }
+    button.primary {
+      background: #6366f1;
+      color: #fff;
+      border-color: #6366f1;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #4f46e5; border-color: #4f46e5; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+
+    .badge {
+      font-size: .75rem;
+      padding: .2rem .55rem;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #6366f1;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1rem;
+      padding: 1.5rem 2rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.1rem 1.2rem;
+      border: 1.5px solid #e5e7ef;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      display: flex;
+      flex-direction: column;
+      gap: .45rem;
+      transition: box-shadow .15s, transform .15s;
+    }
+    .card:hover { box-shadow: 0 4px 16px rgba(99,102,241,.13); transform: translateY(-2px); }
+
+    .card-cat {
+      font-size: .7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #6366f1;
+    }
+    .card-name {
+      font-weight: 600;
+      font-size: .95rem;
+      line-height: 1.4;
+      color: #111827;
+    }
+    .card-price {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #059669;
+    }
+    .card-date {
+      font-size: .72rem;
+      color: #9ca3af;
+      margin-top: auto;
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      padding: 1.5rem 2rem 2.5rem;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: #6b7280;
+      font-size: 1rem;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 3rem;
+      color: #6366f1;
+      font-size: .95rem;
+    }
+    .spinner {
+      display: inline-block;
+      width: 22px; height: 22px;
+      border: 3px solid #e0e7ff;
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: .5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-banner {
+      margin: 1rem 2rem;
+      padding: .85rem 1.1rem;
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      border-radius: 10px;
+      color: #b91c1c;
+      font-size: .9rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    const API = "http://localhost:3000/api/products";
+
+    const CATEGORIES = [
+      "All",
+      "Electronics","Clothing","Books","Home & Garden",
+      "Sports","Toys","Beauty","Automotive","Food & Grocery","Office Supplies",
+    ];
+
+    const PAGE_SIZES = [10, 20, 50, 100];
+
+    function formatPrice(p) {
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(p);
+    }
+    function formatDate(d) {
+      return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function ProductCard({ p }) {
+      return (
+        <div className="card">
+          <div className="card-cat">{p.category}</div>
+          <div className="card-name">{p.name}</div>
+          <div className="card-price">{formatPrice(p.price)}</div>
+          <div className="card-date">Added {formatDate(p.created_at)}</div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [category, setCategory] = useState("All");
+      const [limit, setLimit]       = useState(20);
+      const [products, setProducts] = useState([]);
+      const [cursorStack, setCursorStack] = useState([]); // stack of cursors for Back
+      const [nextCursor, setNextCursor]   = useState(null);
+      const [loading, setLoading]         = useState(false);
+      const [error, setError]             = useState(null);
+      const [total, setTotal]             = useState(null);
+
+      const fetchPage = useCallback(async (cursor) => {
+        setLoading(true);
+        setError(null);
+        try {
+          const params = new URLSearchParams({ limit });
+          if (category !== "All") params.set("category", category);
+          if (cursor) params.set("cursor", cursor);
+
+          const res  = await fetch(`${API}?${params}`);
+          const json = await res.json();
+
+          if (!res.ok) throw new Error(json.error || "Request failed");
+
+          setProducts(json.data);
+          setNextCursor(json.pagination.next_cursor);
+          if (cursor === undefined) setTotal(null); // reset on filter change
+        } catch (e) {
+          setError(e.message);
+        } finally {
+          setLoading(false);
+        }
+      }, [category, limit]);
+
+      // Reset to page 1 whenever filters change
+      useEffect(() => {
+        setCursorStack([]);
+        setNextCursor(null);
+        fetchPage(null);
+      }, [category, limit]);
+
+      function handleNext() {
+        setCursorStack(s => [...s, nextCursor]);
+        fetchPage(nextCursor);
+      }
+
+      function handlePrev() {
+        const stack = [...cursorStack];
+        stack.pop(); // remove current page's cursor
+        const prevCursor = stack[stack.length - 1] ?? null;
+        setCursorStack(stack);
+        fetchPage(prevCursor);
+      }
+
+      const page = cursorStack.length + 1;
+
+      return (
+        <>
+          <header>
+            <h1>🛍 Products Browser</h1>
+            <span>Cursor-paginated · 200 k products</span>
+          </header>
+
+          <div className="toolbar">
+            <label>Category</label>
+            <select value={category} onChange={e => setCategory(e.target.value)}>
+              {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+            </select>
+
+            <label style={{marginLeft: "auto"}}>Per page</label>
+            <select value={limit} onChange={e => setLimit(Number(e.target.value))}>
+              {PAGE_SIZES.map(s => <option key={s}>{s}</option>)}
+            </select>
+
+            <span className="badge">Page {page}</span>
+          </div>
+
+          {error && <div className="error-banner">⚠ {error}</div>}
+
+          {loading ? (
+            <div className="loading"><span className="spinner" />Loading…</div>
+          ) : products.length === 0 ? (
+            <div className="empty">No products found.</div>
+          ) : (
+            <div className="grid">
+              {products.map(p => <ProductCard key={p.id} p={p} />)}
+            </div>
+          )}
+
+          <div className="pagination">
+            <button onClick={handlePrev} disabled={cursorStack.length === 0 || loading}>
+              ← Previous
+            </button>
+            <span style={{fontSize: ".85rem", color: "#6b7280"}}>Page {page}</span>
+            <button className="primary" onClick={handleNext} disabled={!nextCursor || loading}>
+              Next →
+            </button>
+          </div>
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
